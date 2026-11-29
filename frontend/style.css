@@ -186,3 +186,112 @@ footer {
     }
 
 }
+
+/*Accounts, Cart, Admin*/
+
+.auth-wrapper {
+    min-height: 80vh;
+
+    display: flex;
+    align-items: center;
+}
+
+.auth-card {
+    background: white;
+
+    border-radius: 15px;
+
+    padding: 35px;
+
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.nav-badge {
+    font-size: 12px;
+
+    vertical-align: top;
+}
+
+.navbar .nav-user {
+    color: #ffc107;
+
+    margin: 0 8px;
+}
+
+.cart-row {
+    background: white;
+
+    border-radius: 15px;
+
+    padding: 15px;
+
+    margin-bottom: 15px;
+}
+
+.qty-control button {
+    width: 34px;
+}
+
+.panel-card {
+    background: white;
+
+    border-radius: 15px;
+
+    padding: 25px;
+
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+}
+
+.admin-thumb {
+    width: 56px;
+    height: 56px;
+
+    object-fit: cover;
+
+    border-radius: 10px;
+}
+
+.stat-card {
+    background: white;
+
+    border-radius: 15px;
+
+    padding: 25px;
+
+    text-align: center;
+
+    height: 100%;
+}
+
+.stat-number {
+    font-size: 36px;
+
+    font-weight: bold;
+
+    color: #ffc107;
+}
+
+.toast-box {
+    position: fixed;
+
+    bottom: 25px;
+    right: 25px;
+
+    z-index: 2000;
+
+    min-width: 260px;
+}
+
+.nav-tabs .nav-link {
+    color: #171717 !important;
+
+    margin: 0;
+}
+
+.nav-tabs .nav-link.active {
+    font-weight: bold;
+}
+
+.table-responsive {
+    border-radius: 10px;
+}
