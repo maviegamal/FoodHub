@@ -1,16 +1,163 @@
-
 const { useState, useEffect } = React;
 
 
-/* =========================
-   Navbar
-========================= */
+/*
+    API Helper (communicate with DJANGO)
+*/
 
-/* =========================
-   Navbar
-========================= */
+let csrfToken = "";
 
-function Navbar({ setPage, cartCount }) {
+async function api(path, { method = "GET", body, form } = {}) {
+
+    const headers = {};
+    let payload;
+
+    if (form) {
+        payload = form;
+    }
+
+    else if (body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        payload = JSON.stringify(body);
+    }
+
+    if (method !== "GET") {
+        headers["X-CSRFToken"] = csrfToken;
+    }
+
+    const response = await fetch(path, {
+        method,
+        headers,
+        body: payload,
+        credentials: "same-origin"
+    });
+
+    let data = {};
+
+    try {
+        data = await response.json();
+    }
+
+    catch (e) {
+        data = {};
+    }
+
+    if (data.csrfToken) {
+        csrfToken = data.csrfToken;
+    }
+
+    if (!response.ok) {
+
+        const err = new Error(data.error || "Something went wrong. Please try again.");
+        err.fields = data.fields || {};
+        err.status = response.status;
+        throw err;
+
+    }
+
+    return data;
+
+}
+
+const money = (value) => "$" + Number(value).toFixed(2);
+
+const formatDate = (value) => new Date(value).toLocaleString();
+
+const STATUS_COLORS = {
+    pending: "secondary",
+    preparing: "info",
+    out_for_delivery: "primary",
+    delivered: "success",
+    cancelled: "danger"
+};
+
+const STATUS_LABELS = {
+    pending: "Pending",
+    preparing: "Preparing",
+    out_for_delivery: "Out for delivery",
+    delivered: "Delivered",
+    cancelled: "Cancelled"
+};
+
+
+/*
+   ---------------Small Shared Components------------------
+*/
+
+function Field({ label, name, type = "text", value, onChange, error, autoComplete, children }) {
+
+    return (
+
+        <div className="mb-3">
+
+            <label className="form-label fw-bold" htmlFor={name}>
+                {label}
+            </label>
+
+            <div className="input-group has-validation">
+
+                <input
+                    id={name}
+                    name={name}
+                    type={type}
+                    className={"form-control form-control-lg" + (error ? " is-invalid" : "")}
+                    value={value}
+                    onChange={onChange}
+                    autoComplete={autoComplete}
+                />
+
+                {children}
+
+                {error && (
+                    <div className="invalid-feedback">
+                        {error}
+                    </div>
+                )}
+
+            </div>
+
+        </div>
+
+    );
+
+}
+
+
+function StatusBadge({ status }) {
+
+    return (
+        <span className={"badge text-bg-" + (STATUS_COLORS[status] || "secondary")}>
+            {STATUS_LABELS[status] || status}
+        </span>
+    );
+
+}
+
+
+function Toast({ toast }) {
+
+    if (!toast) {
+        return null;
+    }
+
+    return (
+        <div className="toast-box">
+            <div className={"alert shadow alert-" + toast.type}>
+                {toast.text}
+            </div>
+        </div>
+    );
+
+}
+
+
+/*
+   ------------ Navbar ---------------
+*/
+
+function Navbar({ setPage, user, cartCount, onLogout }) {
+
+    const isAdmin = user && user.role === "admin";
 
     return (
 
@@ -36,7 +183,7 @@ function Navbar({ setPage, cartCount }) {
 
                 <div className="collapse navbar-collapse" id="navbarNav">
 
-                    <ul className="navbar-nav ms-auto">
+                    <ul className="navbar-nav ms-auto align-items-lg-center">
 
                         <li className="nav-item">
                             <button
@@ -56,14 +203,98 @@ function Navbar({ setPage, cartCount }) {
                             </button>
                         </li>
 
-                        <li className="nav-item">
-                            <button
-                                className="nav-link btn"
-                                onClick={() => setPage("cart")}
-                            >
-                                Cart 🛒 ({cartCount})
-                            </button>
-                        </li>
+                        {user && !isAdmin && (
+
+                            <>
+
+                                <li className="nav-item">
+                                    <button
+                                        className="nav-link btn"
+                                        onClick={() => setPage("cart")}
+                                    >
+                                        Cart 🛒
+                                        {cartCount > 0 && (
+                                            <span className="badge rounded-pill bg-warning text-dark ms-1 nav-badge">
+                                                {cartCount}
+                                            </span>
+                                        )}
+                                    </button>
+                                </li>
+
+                                <li className="nav-item">
+                                    <button
+                                        className="nav-link btn"
+                                        onClick={() => setPage("orders")}
+                                    >
+                                        My Orders
+                                    </button>
+                                </li>
+
+                            </>
+
+                        )}
+
+                        {isAdmin && (
+
+                            <li className="nav-item">
+                                <button
+                                    className="nav-link btn"
+                                    onClick={() => setPage("admin")}
+                                >
+                                    Dashboard
+                                </button>
+                            </li>
+
+                        )}
+
+                        {!user && (
+
+                            <>
+
+                                <li className="nav-item">
+                                    <button
+                                        className="nav-link btn"
+                                        onClick={() => setPage("login")}
+                                    >
+                                        Login
+                                    </button>
+                                </li>
+
+                                <li className="nav-item">
+                                    <button
+                                        className="btn btn-warning ms-lg-2"
+                                        onClick={() => setPage("signup")}
+                                    >
+                                        Sign Up
+                                    </button>
+                                </li>
+
+                            </>
+
+                        )}
+
+                        {user && (
+
+                            <>
+
+                                <li className="nav-item">
+                                    <span className="nav-user">
+                                        {isAdmin ? "👑 " : "👤 "}{user.username}
+                                    </span>
+                                </li>
+
+                                <li className="nav-item">
+                                    <button
+                                        className="nav-link btn"
+                                        onClick={onLogout}
+                                    >
+                                        Logout
+                                    </button>
+                                </li>
+
+                            </>
+
+                        )}
 
                     </ul>
 
@@ -77,11 +308,10 @@ function Navbar({ setPage, cartCount }) {
 
 }
 
-/* =========================
-   Food Card - Phase 2
-========================= */
 
-function FoodCard({ food, addToCart }) {
+/* *****Food Card - Phase 2 ***** */
+
+function FoodCard({ food, addToCart, isAdmin }) {
 
     return (
 
@@ -112,21 +342,27 @@ function FoodCard({ food, addToCart }) {
                     <div className="d-flex justify-content-between align-items-center">
 
                         <span className="fw-bold text-warning fs-5">
-                            ${food.price}
+                            {money(food.price)}
                         </span>
 
-                        <span>
-                            ⭐ {food.rating}
-                        </span>
+                        {Number(food.rating) > 0 && (
+                            <span>
+                                ⭐ {food.rating}
+                            </span>
+                        )}
 
                     </div>
 
-                    <button
-                        className="btn btn-warning w-100 mt-3"
-                        onClick={() => addToCart(food)}
-                    >
-                        Add To Cart 🛒
-                    </button>
+                    {!isAdmin && (
+
+                        <button
+                            className="btn btn-warning w-100 mt-3"
+                            onClick={() => addToCart(food)}
+                        >
+                            Add To Cart 🛒
+                        </button>
+
+                    )}
 
                 </div>
 
@@ -139,9 +375,7 @@ function FoodCard({ food, addToCart }) {
 }
 
 
-/* =========================
-   Home - Phase 1
-========================= */
+/* *****Home - Phase 1 ***** */
 
 function Home({ setPage }) {
 
@@ -256,11 +490,9 @@ function Home({ setPage }) {
 }
 
 
-/* =========================
-   Menu - Phase 2
-========================= */
+/* ***Menu - Phase 2 ***** */
 
-function Menu({ foods, loading, error, addToCart }) {
+function Menu({ foods, loading, error, addToCart, isAdmin }) {
 
     const [search, setSearch] = useState("");
 
@@ -376,6 +608,7 @@ function Menu({ foods, loading, error, addToCart }) {
                             key={food.id}
                             food={food}
                             addToCart={addToCart}
+                            isAdmin={isAdmin}
                         />
 
                     ))}
@@ -395,333 +628,283 @@ function Menu({ foods, loading, error, addToCart }) {
     );
 
 }
-/* =========================
-   Cart - Phase 3
-========================= */
 
-function Cart({ cart, increaseQuantity, decreaseQuantity, removeFromCart }) {
+
+
+// **** Login & Signup - Phase 3 *****
+
+function AuthPage({ mode, setPage, onAuth }) {
+
+    const isLogin = mode === "login";
+
+    const [form, setForm] = useState({
+        identifier: "",
+        username: "",
+        email: "",
+        password: "",
+        confirm: ""
+    });
+
+    const [errors, setErrors] = useState({});
+
+    const [message, setMessage] = useState("");
+
+    const [busy, setBusy] = useState(false);
+
+    const [showPassword, setShowPassword] = useState(false);
+
+
+    const update = (e) => {
+
+        setForm({ ...form, [e.target.name]: e.target.value });
+
+        setErrors({ ...errors, [e.target.name]: "" });
+
+    };
+
+
+    /* Quick checks in the browser. The server checks everything again. */
+
+    const validate = () => {
+
+        const found = {};
+
+        if (isLogin) {
+
+            if (!form.identifier.trim()) {
+                found.identifier = "Enter your username or email.";
+            }
+
+            if (!form.password) {
+                found.password = "Enter your password.";
+            }
+
+            return found;
+
+        }
+
+        if (!/^[A-Za-z0-9_.]{3,30}$/.test(form.username)) {
+            found.username = "Use 3-30 letters, numbers, dots or underscores.";
+        }
+
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) {
+            found.email = "Enter a valid email address.";
+        }
+
+        if (form.password.length < 8) {
+            found.password = "Password must be at least 8 characters.";
+        }
+
+        if (form.password !== form.confirm) {
+            found.confirm = "Passwords do not match.";
+        }
+
+        return found;
+
+    };
+
+
+    const submit = async (e) => {
+
+        e.preventDefault();
+
+        setMessage("");
+
+        const found = validate();
+
+        setErrors(found);
+
+        if (Object.keys(found).length > 0) {
+            return;
+        }
+
+        setBusy(true);
+
+        try {
+
+            const data = isLogin
+
+                ? await api("/api/auth/login/", {
+                    method: "POST",
+                    body: {
+                        identifier: form.identifier.trim(),
+                        password: form.password
+                    }
+                })
+
+                : await api("/api/auth/signup/", {
+                    method: "POST",
+                    body: {
+                        username: form.username.trim(),
+                        email: form.email.trim(),
+                        password: form.password,
+                        confirm: form.confirm
+                    }
+                });
+
+            onAuth(data.user);
+
+        }
+
+        catch (err) {
+
+            setErrors(err.fields || {});
+
+            setMessage(err.message);
+
+            setForm({ ...form, password: "", confirm: "" });
+
+        }
+
+        finally {
+
+            setBusy(false);
+
+        }
+
+    };
+
 
     return (
 
-        <section className="container py-5">
+        <section className="container auth-wrapper py-5">
 
-            <div className="text-center mb-5">
+            <div className="row justify-content-center w-100">
 
-                <h1 className="section-title">
-                    Your Shopping Cart 🛒
-                </h1>
+                <div className="col-lg-5 col-md-8">
 
-                <p className="text-muted">
-                    Review your selected meals.
-                </p>
+                    <div className="auth-card">
 
-            </div>
+                        <div className="text-center mb-4">
 
-            {cart.length === 0 ? (
+                            <h1 className="section-title fs-2">
+                                {isLogin ? "Welcome Back 👋" : "Create Account 🍔"}
+                            </h1>
 
-                <div className="text-center py-5">
-
-                    <h4>Your cart is empty!</h4>
-
-                    <p className="text-muted">
-                        Add some delicious meals from our menu.
-                    </p>
-
-                </div>
-
-            ) : (
-
-                <div className="row">
-
-                    {cart.map(item => (
-
-                        <div className="col-12 mb-3" key={item.id}>
-
-                            <div className="card shadow-sm">
-
-                                <div className="card-body">
-
-                                    <div className="row align-items-center">
-
-                                        <div className="col-md-3">
-
-                                            <img
-                                                src={item.image}
-                                                alt={item.name}
-                                                className="img-fluid rounded"
-                                            />
-
-                                        </div>
-
-                                        <div className="col-md-3">
-
-                                            <h5>{item.name}</h5>
-
-                                            <p className="text-muted">
-                                                ${item.price} each
-                                            </p>
-
-                                        </div>
-
-                                        <div className="col-md-3">
-
-                                            <button
-                                                className="btn btn-outline-secondary"
-                                                onClick={() => decreaseQuantity(item.id)}
-                                            >
-                                                -
-                                            </button>
-
-                                            <span className="mx-3">
-                                                {item.quantity}
-                                            </span>
-
-                                            <button
-                                                className="btn btn-outline-secondary"
-                                                onClick={() => increaseQuantity(item.id)}
-                                            >
-                                                +
-                                            </button>
-
-                                        </div>
-
-                                        <div className="col-md-3">
-
-                                            <p className="fw-bold">
-                                                ${(item.price * item.quantity).toFixed(2)}
-                                            </p>
-
-                                            <button
-                                                className="btn btn-danger btn-sm"
-                                                onClick={() => removeFromCart(item.id)}
-                                            >
-                                                Remove
-                                            </button>
-
-                                        </div>
-
-                                    </div>
-
-                                </div>
-
-                            </div>
+                            <p className="text-muted">
+                                {isLogin
+                                    ? "Login to order your favorite meals."
+                                    : "Join FoodHub and start ordering."}
+                            </p>
 
                         </div>
 
-                    ))}
+
+                        {message && (
+                            <div className="alert alert-danger" role="alert">
+                                {message}
+                            </div>
+                        )}
+
+
+                        <form onSubmit={submit} noValidate>
+
+                            {isLogin && (
+
+                                <Field
+                                    label="Username or Email"
+                                    name="identifier"
+                                    value={form.identifier}
+                                    onChange={update}
+                                    error={errors.identifier}
+                                    autoComplete="username"
+                                />
+
+                            )}
+
+                            {!isLogin && (
+
+                                <>
+
+                                    <Field
+                                        label="Username"
+                                        name="username"
+                                        value={form.username}
+                                        onChange={update}
+                                        error={errors.username}
+                                        autoComplete="username"
+                                    />
+
+                                    <Field
+                                        label="Email"
+                                        name="email"
+                                        type="email"
+                                        value={form.email}
+                                        onChange={update}
+                                        error={errors.email}
+                                        autoComplete="email"
+                                    />
+
+                                </>
+
+                            )}
+
+                            <Field
+                                label="Password"
+                                name="password"
+                                type={showPassword ? "text" : "password"}
+                                value={form.password}
+                                onChange={update}
+                                error={errors.password}
+                                autoComplete={isLogin ? "current-password" : "new-password"}
+                            >
+
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary"
+                                    onClick={() => setShowPassword(!showPassword)}
+                                >
+                                    {showPassword ? "Hide" : "Show"}
+                                </button>
+
+                            </Field>
+
+                            {!isLogin && (
+
+                                <Field
+                                    label="Confirm Password"
+                                    name="confirm"
+                                    type={showPassword ? "text" : "password"}
+                                    value={form.confirm}
+                                    onChange={update}
+                                    error={errors.confirm}
+                                    autoComplete="new-password"
+                                />
+
+                            )}
+
+                            <button
+                                type="submit"
+                                className="btn btn-warning btn-lg w-100 mt-2"
+                                disabled={busy}
+                            >
+                                {busy ? "Please wait..." : (isLogin ? "Login" : "Create Account")}
+                            </button>
+
+                        </form>
+
+
+                        <p className="text-center text-muted mt-4 mb-0">
+
+                            {isLogin ? "New to FoodHub? " : "Already have an account? "}
+
+                            <button
+                                className="btn btn-link p-0 align-baseline"
+                                onClick={() => setPage(isLogin ? "signup" : "login")}
+                            >
+                                {isLogin ? "Create an account" : "Login"}
+                            </button>
+
+                        </p>
+
+                    </div>
 
                 </div>
 
-            )}
+            </div>
 
         </section>
 
     );
 
 }
-
-
-/* =========================
-   Main App
-========================= */
-
-function App() {
-
-    const [page, setPage] = useState("home");
-
-    const [foods, setFoods] = useState([]);
-
-    const [cart, setCart] = useState([]);
-
-    const [loading, setLoading] = useState(true);
-
-    const [error, setError] = useState("");
-
-
-    /* Fetch Food Data from API */
-
-    useEffect(() => {
-
-        const fetchFoods = async () => {
-
-            try {
-
-                const response = await fetch(
-                    "https://dummyjson.com/recipes?limit=30"
-                );
-
-                if (!response.ok) {
-                    throw new Error("Failed to fetch data");
-                }
-
-                const data = await response.json();
-
-                const formattedFoods = data.recipes.map(food => ({
-
-                    id: food.id,
-
-                    name: food.name,
-
-                    image: food.image,
-
-                    cuisine: food.cuisine,
-
-                    rating: food.rating,
-
-                    description:
-                        food.instructions?.slice(0, 100) ||
-                        "Delicious meal prepared with fresh ingredients.",
-
-                    price: Math.floor(Math.random() * 15) + 8
-
-                }));
-
-                setFoods(formattedFoods);
-
-            }
-
-            catch (error) {
-
-                setError("Could not load the menu. Please try again.");
-
-            }
-
-            finally {
-
-                setLoading(false);
-
-            }
-
-        };
-
-        fetchFoods();
-
-    }, []);
-
-
-    /* Temporary Add To Cart Function */
-
-    /* Add To Cart Function */
-
-const addToCart = (food) => {
-
-    setCart(previousCart => {
-
-        const existingItem = previousCart.find(
-            item => item.id === food.id
-        );
-
-        if (existingItem) {
-
-            return previousCart.map(item =>
-                item.id === food.id
-                    ? { ...item, quantity: item.quantity + 1 }
-                    : item
-            );
-
-        }
-
-        return [...previousCart, { ...food, quantity: 1 }];
-
-    });
-
-};
-
-/* Increase Item Quantity */
-
-const increaseQuantity = (id) => {
-
-    setCart(previousCart =>
-        previousCart.map(item =>
-            item.id === id
-                ? { ...item, quantity: item.quantity + 1 }
-                : item
-        )
-    );
-
-};
-
-
-/* Decrease Item Quantity */
-
-const decreaseQuantity = (id) => {
-
-    setCart(previousCart =>
-        previousCart
-            .map(item =>
-                item.id === id
-                    ? { ...item, quantity: item.quantity - 1 }
-                    : item
-            )
-            .filter(item => item.quantity > 0)
-    );
-
-};
-
-
-/* Remove Item From Cart */
-
-const removeFromCart = (id) => {
-
-    setCart(previousCart =>
-        previousCart.filter(item => item.id !== id)
-    );
-
-};
-
-    return (
-
-        <>
-
-            <Navbar
-    setPage={setPage}
-    cartCount={cart.reduce(
-        (total, item) => total + item.quantity,
-        0
-    )}
-/>
-
-
-            {page === "home" && (
-                <Home setPage={setPage} />
-            )}
-
-
-            {page === "menu" && (
-
-                <Menu
-                    foods={foods}
-                    loading={loading}
-                    error={error}
-                    addToCart={addToCart}
-                />
-
-            )}
-            
-            {page === "cart" && (
-
-    <Cart
-        cart={cart}
-        increaseQuantity={increaseQuantity}
-        decreaseQuantity={decreaseQuantity}
-        removeFromCart={removeFromCart}
-    />
-
-)}
-
-        </>
-
-    );
-
-}
-
-
-/* =========================
-   Render App
-========================= */
-
-const root = ReactDOM.createRoot(
-    document.getElementById("root")
-);
-
-root.render(<App />);
