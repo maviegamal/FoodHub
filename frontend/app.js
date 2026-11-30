@@ -631,7 +631,7 @@ function Menu({ foods, loading, error, addToCart, isAdmin }) {
 
 
 
-// **** Login & Signup - Phase 3 *****
+// **** Login & Signup*****
 
 function AuthPage({ mode, setPage, onAuth }) {
 
@@ -663,7 +663,7 @@ function AuthPage({ mode, setPage, onAuth }) {
     };
 
 
-    /* Quick checks in the browser. The server checks everything again. */
+    /* Quick checks in the browser*/
 
     const validate = () => {
 
@@ -908,3 +908,1557 @@ function AuthPage({ mode, setPage, onAuth }) {
     );
 
 }
+
+/* =========================
+   Cart - Phase 3
+========================= */
+
+function CartPage({ cart, setCart, setPage, notify, onOrderPlaced }) {
+
+    const [form, setForm] = useState({ address: "", phone: "", note: "" });
+
+    const [errors, setErrors] = useState({});
+
+    const [message, setMessage] = useState("");
+
+    const [busy, setBusy] = useState(false);
+
+
+    const changeQuantity = async (item, quantity) => {
+
+        try {
+
+            if (quantity < 1) {
+
+                const data = await api("/api/cart/items/" + item.food_id + "/", { method: "DELETE" });
+
+                setCart(data.cart);
+
+                return;
+
+            }
+
+            const data = await api("/api/cart/items/" + item.food_id + "/", {
+                method: "PUT",
+                body: { quantity }
+            });
+
+            setCart(data.cart);
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+
+    const removeItem = async (item) => {
+
+        try {
+
+            const data = await api("/api/cart/items/" + item.food_id + "/", { method: "DELETE" });
+
+            setCart(data.cart);
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+
+    const update = (e) => {
+
+        setForm({ ...form, [e.target.name]: e.target.value });
+
+        setErrors({ ...errors, [e.target.name]: "" });
+
+    };
+
+
+    const placeOrder = async (e) => {
+
+        e.preventDefault();
+
+        setMessage("");
+
+        setBusy(true);
+
+        try {
+
+            await api("/api/orders/", { method: "POST", body: form });
+
+            await onOrderPlaced();
+
+        }
+
+        catch (err) {
+
+            setErrors(err.fields || {});
+
+            setMessage(err.message);
+
+        }
+
+        finally {
+
+            setBusy(false);
+
+        }
+
+    };
+
+
+    if (cart.items.length === 0) {
+
+        return (
+
+            <section className="container py-5 text-center">
+
+                <h1 className="section-title">
+                    Your Cart 🛒
+                </h1>
+
+                <p className="text-muted my-4">
+                    Your cart is empty. Add a meal from the menu to get started.
+                </p>
+
+                <button
+                    className="btn btn-warning btn-lg"
+                    onClick={() => setPage("menu")}
+                >
+                    Browse Menu
+                </button>
+
+            </section>
+
+        );
+
+    }
+
+
+    return (
+
+        <section className="container py-5">
+
+            <div className="text-center mb-5">
+
+                <h1 className="section-title">
+                    Your Cart 🛒
+                </h1>
+
+            </div>
+
+
+            <div className="row">
+
+                <div className="col-lg-7 mb-4">
+
+                    {cart.items.map(item => (
+
+                        <div className="cart-row shadow-sm" key={item.food_id}>
+
+                            <div className="d-flex align-items-center gap-3">
+
+                                <img
+                                    src={item.image}
+                                    className="cart-image"
+                                    alt={item.name}
+                                />
+
+                                <div className="flex-grow-1">
+
+                                    <h5 className="fw-bold mb-1">
+                                        {item.name}
+                                    </h5>
+
+                                    <span className="text-muted">
+                                        {money(item.price)} each
+                                    </span>
+
+                                    {!item.available && (
+                                        <div className="text-danger small">
+                                            No longer available. Remove it to continue.
+                                        </div>
+                                    )}
+
+                                </div>
+
+                                <div className="text-end">
+
+                                    <div className="btn-group qty-control mb-2">
+
+                                        <button
+                                            className="btn btn-outline-secondary"
+                                            onClick={() => changeQuantity(item, item.quantity - 1)}
+                                        >
+                                            −
+                                        </button>
+
+                                        <span className="btn btn-light disabled">
+                                            {item.quantity}
+                                        </span>
+
+                                        <button
+                                            className="btn btn-outline-secondary"
+                                            onClick={() => changeQuantity(item, item.quantity + 1)}
+                                        >
+                                            +
+                                        </button>
+
+                                    </div>
+
+                                    <div className="fw-bold">
+                                        {money(item.line_total)}
+                                    </div>
+
+                                    <button
+                                        className="btn btn-link text-danger p-0 small"
+                                        onClick={() => removeItem(item)}
+                                    >
+                                        Remove
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    ))}
+
+                </div>
+
+
+                <div className="col-lg-5">
+
+                    <div className="panel-card">
+
+                        <h4 className="fw-bold mb-3">
+                            Checkout
+                        </h4>
+
+                        {message && (
+                            <div className="alert alert-danger">
+                                {message}
+                            </div>
+                        )}
+
+                        <form onSubmit={placeOrder} noValidate>
+
+                            <Field
+                                label="Delivery Address"
+                                name="address"
+                                value={form.address}
+                                onChange={update}
+                                error={errors.address}
+                                autoComplete="street-address"
+                            />
+
+                            <Field
+                                label="Phone"
+                                name="phone"
+                                type="tel"
+                                value={form.phone}
+                                onChange={update}
+                                error={errors.phone}
+                                autoComplete="tel"
+                            />
+
+                            <Field
+                                label="Note (optional)"
+                                name="note"
+                                value={form.note}
+                                onChange={update}
+                                error={errors.note}
+                            />
+
+                            <div className="d-flex justify-content-between fs-5 fw-bold my-3">
+                                <span>Total</span>
+                                <span className="text-warning">{money(cart.total)}</span>
+                            </div>
+
+                            <p className="text-muted small">
+                                Payment is collected on delivery.
+                            </p>
+
+                            <button
+                                type="submit"
+                                className="btn btn-warning btn-lg w-100"
+                                disabled={busy}
+                            >
+                                {busy ? "Placing order..." : "Place Order"}
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    );
+
+}
+
+
+/* =========================
+   My Orders
+========================= */
+
+function OrdersPage({ notify }) {
+
+    const [orders, setOrders] = useState([]);
+
+    const [loading, setLoading] = useState(true);
+
+
+    const load = async () => {
+
+        try {
+
+            const data = await api("/api/orders/");
+
+            setOrders(data.orders);
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+        finally {
+
+            setLoading(false);
+
+        }
+
+    };
+
+
+    useEffect(() => {
+        load();
+    }, []);
+
+
+    const cancel = async (order) => {
+
+        if (!window.confirm("Cancel order #" + order.id + "?")) {
+            return;
+        }
+
+        try {
+
+            await api("/api/orders/" + order.id + "/cancel/", { method: "POST" });
+
+            notify("Order cancelled.", "success");
+
+            load();
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+
+    return (
+
+        <section className="container py-5">
+
+            <div className="text-center mb-5">
+
+                <h1 className="section-title">
+                    My Orders 📦
+                </h1>
+
+            </div>
+
+
+            {loading && (
+                <div className="loading">
+                    <div className="spinner-border text-warning" role="status"></div>
+                </div>
+            )}
+
+
+            {!loading && orders.length === 0 && (
+                <p className="text-center text-muted">
+                    You have not placed any orders yet.
+                </p>
+            )}
+
+
+            {orders.map(order => (
+
+                <div className="panel-card mb-4" key={order.id}>
+
+                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+
+                        <div>
+
+                            <h5 className="fw-bold mb-0">
+                                Order #{order.id}
+                            </h5>
+
+                            <span className="text-muted small">
+                                {formatDate(order.created_at)}
+                            </span>
+
+                        </div>
+
+                        <StatusBadge status={order.status} />
+
+                    </div>
+
+                    <ul className="list-unstyled my-3">
+
+                        {order.items.map((item, index) => (
+
+                            <li className="d-flex justify-content-between" key={index}>
+
+                                <span>{item.quantity} × {item.name}</span>
+
+                                <span>{money(item.price * item.quantity)}</span>
+
+                            </li>
+
+                        ))}
+
+                    </ul>
+
+                    <div className="d-flex justify-content-between align-items-center">
+
+                        <span className="fw-bold fs-5 text-warning">
+                            {money(order.total)}
+                        </span>
+
+                        {order.can_cancel && (
+                            <button
+                                className="btn btn-outline-danger btn-sm"
+                                onClick={() => cancel(order)}
+                            >
+                                Cancel Order
+                            </button>
+                        )}
+
+                    </div>
+
+                </div>
+
+            ))}
+
+        </section>
+
+    );
+
+}
+
+
+/* =========================
+   Admin Dashboard
+========================= */
+
+function AdminOverview({ notify }) {
+
+    const [stats, setStats] = useState(null);
+
+    useEffect(() => {
+
+        api("/api/admin/stats/")
+            .then(setStats)
+            .catch(err => notify(err.message, "danger"));
+
+    }, []);
+
+    if (!stats) {
+        return <div className="loading"><div className="spinner-border text-warning"></div></div>;
+    }
+
+    const cards = [
+        ["👥", stats.users, "Customers"],
+        ["🚫", stats.suspended, "Suspended"],
+        ["🍕", stats.foods, "Foods"],
+        ["📦", stats.orders, "Orders"],
+        ["⏳", stats.pending_orders, "Pending Orders"],
+        ["💰", money(stats.revenue), "Revenue"]
+    ];
+
+    return (
+
+        <div className="row g-4">
+
+            {cards.map(card => (
+
+                <div className="col-md-4 col-6" key={card[2]}>
+
+                    <div className="stat-card shadow-sm">
+
+                        <div className="fs-2">{card[0]}</div>
+
+                        <div className="stat-number">{card[1]}</div>
+
+                        <div className="text-muted">{card[2]}</div>
+
+                    </div>
+
+                </div>
+
+            ))}
+
+        </div>
+
+    );
+
+}
+
+
+const EMPTY_FOOD = {
+    name: "",
+    cuisine: "",
+    description: "",
+    price: "",
+    rating: "0",
+    is_available: true
+};
+
+
+function AdminFoods({ notify, reloadFoods }) {
+
+    const [foods, setFoods] = useState([]);
+
+    const [editing, setEditing] = useState(null);  
+
+    const [form, setForm] = useState(EMPTY_FOOD);
+
+    const [file, setFile] = useState(null);
+
+    const [errors, setErrors] = useState({});
+
+    const [message, setMessage] = useState("");
+
+    const [busy, setBusy] = useState(false);
+
+
+    const load = async () => {
+
+        try {
+
+            const data = await api("/api/admin/foods/");
+
+            setFoods(data.foods);
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+
+    useEffect(() => {
+        load();
+    }, []);
+
+
+    const openNew = () => {
+
+        setForm(EMPTY_FOOD);
+        setFile(null);
+        setErrors({});
+        setMessage("");
+        setEditing(0);
+
+    };
+
+
+    const openEdit = (food) => {
+
+        setForm({
+            name: food.name,
+            cuisine: food.cuisine,
+            description: food.description,
+            price: food.price,
+            rating: food.rating,
+            is_available: food.is_available
+        });
+        setFile(null);
+        setErrors({});
+        setMessage("");
+        setEditing(food.id);
+
+    };
+
+
+    const update = (e) => {
+
+        const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+
+        setForm({ ...form, [e.target.name]: value });
+
+        setErrors({ ...errors, [e.target.name]: "" });
+
+    };
+
+
+    const save = async (e) => {
+
+        e.preventDefault();
+
+        setBusy(true);
+
+        setMessage("");
+
+        const data = new FormData();
+
+        Object.keys(form).forEach(key => data.append(key, form[key]));
+
+        if (file) {
+            data.append("image", file);
+        }
+
+        try {
+
+            const url = editing === 0
+                ? "/api/admin/foods/"
+                : "/api/admin/foods/" + editing + "/";
+
+            await api(url, { method: "POST", form: data });
+
+            notify(editing === 0 ? "Food added." : "Food updated.", "success");
+
+            setEditing(null);
+
+            await load();
+
+            reloadFoods();
+
+        }
+
+        catch (err) {
+
+            setErrors(err.fields || {});
+
+            setMessage(err.message);
+
+        }
+
+        finally {
+
+            setBusy(false);
+
+        }
+
+    };
+
+
+    const remove = async (food) => {
+
+        if (!window.confirm("Delete " + food.name + "? This cannot be undone.")) {
+            return;
+        }
+
+        try {
+
+            await api("/api/admin/foods/" + food.id + "/", { method: "DELETE" });
+
+            notify("Food deleted.", "success");
+
+            await load();
+
+            reloadFoods();
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+
+    return (
+
+        <>
+
+            <div className="d-flex justify-content-between align-items-center mb-3">
+
+                <h4 className="fw-bold mb-0">Foods</h4>
+
+                <button className="btn btn-warning" onClick={openNew}>
+                    + Add Food
+                </button>
+
+            </div>
+
+
+            {editing !== null && (
+
+                <div className="panel-card mb-4">
+
+                    <h5 className="fw-bold mb-3">
+                        {editing === 0 ? "Add Food" : "Edit Food"}
+                    </h5>
+
+                    {message && (
+                        <div className="alert alert-danger">{message}</div>
+                    )}
+
+                    <form onSubmit={save} noValidate>
+
+                        <div className="row">
+
+                            <div className="col-md-6">
+                                <Field label="Name" name="name" value={form.name} onChange={update} error={errors.name} />
+                            </div>
+
+                            <div className="col-md-6">
+                                <Field label="Category (cuisine)" name="cuisine" value={form.cuisine} onChange={update} error={errors.cuisine} />
+                            </div>
+
+                            <div className="col-md-6">
+                                <Field label="Price ($)" name="price" type="number" value={form.price} onChange={update} error={errors.price} />
+                            </div>
+
+                            <div className="col-md-6">
+                                <Field label="Rating (0-5)" name="rating" type="number" value={form.rating} onChange={update} error={errors.rating} />
+                            </div>
+
+                        </div>
+
+                        <div className="mb-3">
+
+                            <label className="form-label fw-bold" htmlFor="description">
+                                Description
+                            </label>
+
+                            <textarea
+                                id="description"
+                                name="description"
+                                rows="3"
+                                className={"form-control" + (errors.description ? " is-invalid" : "")}
+                                value={form.description}
+                                onChange={update}
+                            />
+
+                            {errors.description && (
+                                <div className="invalid-feedback">{errors.description}</div>
+                            )}
+
+                        </div>
+
+                        <div className="mb-3">
+
+                            <label className="form-label fw-bold" htmlFor="image">
+                                Image {editing !== 0 && "(leave empty to keep the current one)"}
+                            </label>
+
+                            <input
+                                id="image"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                className={"form-control" + (errors.image ? " is-invalid" : "")}
+                                onChange={(e) => setFile(e.target.files[0] || null)}
+                            />
+
+                            {errors.image && (
+                                <div className="invalid-feedback">{errors.image}</div>
+                            )}
+
+                            <div className="form-text">JPEG, PNG or WebP, up to 2 MB.</div>
+
+                        </div>
+
+                        <div className="form-check mb-3">
+
+                            <input
+                                id="is_available"
+                                name="is_available"
+                                type="checkbox"
+                                className="form-check-input"
+                                checked={form.is_available}
+                                onChange={update}
+                            />
+
+                            <label className="form-check-label" htmlFor="is_available">
+                                Available on the menu
+                            </label>
+
+                        </div>
+
+                        <button type="submit" className="btn btn-warning me-2" disabled={busy}>
+                            {busy ? "Saving..." : "Save"}
+                        </button>
+
+                        <button type="button" className="btn btn-outline-secondary" onClick={() => setEditing(null)}>
+                            Cancel
+                        </button>
+
+                    </form>
+
+                </div>
+
+            )}
+
+
+            <div className="panel-card table-responsive">
+
+                <table className="table align-middle mb-0">
+
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {foods.map(food => (
+
+                            <tr key={food.id}>
+
+                                <td><img src={food.image} className="admin-thumb" alt={food.name} /></td>
+
+                                <td className="fw-bold">{food.name}</td>
+
+                                <td>{food.cuisine}</td>
+
+                                <td>{money(food.price)}</td>
+
+                                <td>
+                                    <span className={"badge text-bg-" + (food.is_available ? "success" : "secondary")}>
+                                        {food.is_available ? "Available" : "Hidden"}
+                                    </span>
+                                </td>
+
+                                <td className="text-end">
+
+                                    <button className="btn btn-outline-secondary btn-sm me-2" onClick={() => openEdit(food)}>
+                                        Edit
+                                    </button>
+
+                                    <button className="btn btn-outline-danger btn-sm" onClick={() => remove(food)}>
+                                        Delete
+                                    </button>
+
+                                </td>
+
+                            </tr>
+
+                        ))}
+
+                        {foods.length === 0 && (
+                            <tr>
+                                <td colSpan="6" className="text-center text-muted">
+                                    No foods yet. Add your first meal.
+                                </td>
+                            </tr>
+                        )}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </>
+
+    );
+
+}
+
+
+function AdminUsers({ notify }) {
+
+    const [users, setUsers] = useState([]);
+
+    const load = async () => {
+
+        try {
+
+            const data = await api("/api/admin/users/");
+
+            setUsers(data.users);
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+    useEffect(() => {
+        load();
+    }, []);
+
+
+    const toggle = async (user) => {
+
+        const action = user.is_active ? "suspend" : "activate";
+
+        if (!window.confirm(action[0].toUpperCase() + action.slice(1) + " " + user.username + "?")) {
+            return;
+        }
+
+        try {
+
+            await api("/api/admin/users/" + user.id + "/" + action + "/", { method: "POST" });
+
+            notify("User " + action + (action === "suspend" ? "ed." : "d."), "success");
+
+            load();
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+
+    return (
+
+        <>
+
+            <h4 className="fw-bold mb-3">Users</h4>
+
+            <div className="panel-card table-responsive">
+
+                <table className="table align-middle mb-0">
+
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Joined</th>
+                            <th>Orders</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {users.map(user => (
+
+                            <tr key={user.id}>
+
+                                <td className="fw-bold">{user.username}</td>
+
+                                <td>{user.email}</td>
+
+                                <td>{user.role}</td>
+
+                                <td>{new Date(user.date_joined).toLocaleDateString()}</td>
+
+                                <td>{user.orders}</td>
+
+                                <td>
+                                    <span className={"badge text-bg-" + (user.is_active ? "success" : "danger")}>
+                                        {user.is_active ? "Active" : "Suspended"}
+                                    </span>
+                                </td>
+
+                                <td className="text-end">
+
+                                    {user.role !== "admin" && (
+
+                                        <button
+                                            className={"btn btn-sm " + (user.is_active ? "btn-outline-danger" : "btn-outline-success")}
+                                            onClick={() => toggle(user)}
+                                        >
+                                            {user.is_active ? "Suspend" : "Activate"}
+                                        </button>
+
+                                    )}
+
+                                </td>
+
+                            </tr>
+
+                        ))}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </>
+
+    );
+
+}
+
+
+function AdminOrders({ notify }) {
+
+    const [orders, setOrders] = useState([]);
+
+    const load = async () => {
+
+        try {
+
+            const data = await api("/api/admin/orders/");
+
+            setOrders(data.orders);
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+    useEffect(() => {
+        load();
+    }, []);
+
+
+    const changeStatus = async (order, status) => {
+
+        try {
+
+            await api("/api/admin/orders/" + order.id + "/status/", {
+                method: "POST",
+                body: { status }
+            });
+
+            notify("Order #" + order.id + " updated.", "success");
+
+            load();
+
+        }
+
+        catch (err) {
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+
+    return (
+
+        <>
+
+            <h4 className="fw-bold mb-3">Orders</h4>
+
+            <div className="panel-card table-responsive">
+
+                <table className="table align-middle mb-0">
+
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Customer</th>
+                            <th>Items</th>
+                            <th>Delivery</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th>Move to</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {orders.map(order => (
+
+                            <tr key={order.id}>
+
+                                <td>{order.id}</td>
+
+                                <td>
+                                    <div className="fw-bold">{order.username}</div>
+                                    <div className="text-muted small">{formatDate(order.created_at)}</div>
+                                </td>
+
+                                <td>
+                                    {order.items.map((item, index) => (
+                                        <div key={index}>{item.quantity} × {item.name}</div>
+                                    ))}
+                                </td>
+
+                                <td>
+                                    <div>{order.address}</div>
+                                    <div className="text-muted small">{order.phone}</div>
+                                    {order.note && <div className="small">“{order.note}”</div>}
+                                </td>
+
+                                <td>{money(order.total)}</td>
+
+                                <td><StatusBadge status={order.status} /></td>
+
+                                <td>
+
+                                    {order.next_statuses.length === 0 && (
+                                        <span className="text-muted">Final</span>
+                                    )}
+
+                                    {order.next_statuses.map(status => (
+
+                                        <button
+                                            key={status}
+                                            className={"btn btn-sm me-1 mb-1 btn-outline-" + (STATUS_COLORS[status] || "secondary")}
+                                            onClick={() => changeStatus(order, status)}
+                                        >
+                                            {STATUS_LABELS[status]}
+                                        </button>
+
+                                    ))}
+
+                                </td>
+
+                            </tr>
+
+                        ))}
+
+                        {orders.length === 0 && (
+                            <tr>
+                                <td colSpan="7" className="text-center text-muted">
+                                    No orders yet.
+                                </td>
+                            </tr>
+                        )}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </>
+
+    );
+
+}
+
+
+function AdminDashboard({ notify, reloadFoods }) {
+
+    const [tab, setTab] = useState("overview");
+
+    const tabs = [
+        ["overview", "Overview"],
+        ["foods", "Foods"],
+        ["users", "Users"],
+        ["orders", "Orders"]
+    ];
+
+    return (
+
+        <section className="container py-5">
+
+            <div className="text-center mb-4">
+
+                <h1 className="section-title">
+                    Admin Dashboard 👑
+                </h1>
+
+                <p className="text-muted">
+                    Manage the menu, customers and orders.
+                </p>
+
+            </div>
+
+
+            <ul className="nav nav-tabs mb-4">
+
+                {tabs.map(item => (
+
+                    <li className="nav-item" key={item[0]}>
+
+                        <button
+                            className={"nav-link" + (tab === item[0] ? " active" : "")}
+                            onClick={() => setTab(item[0])}
+                        >
+                            {item[1]}
+                        </button>
+
+                    </li>
+
+                ))}
+
+            </ul>
+
+
+            {tab === "overview" && <AdminOverview notify={notify} />}
+
+            {tab === "foods" && <AdminFoods notify={notify} reloadFoods={reloadFoods} />}
+
+            {tab === "users" && <AdminUsers notify={notify} />}
+
+            {tab === "orders" && <AdminOrders notify={notify} />}
+
+        </section>
+
+    );
+
+}
+
+
+/*
+   Main App:
+*/
+const EMPTY_CART = { items: [], count: 0, total: "0.00" };
+
+
+function App() {
+
+    const [page, setPage] = useState("home");
+
+    const [user, setUser] = useState(null);
+
+    const [ready, setReady] = useState(false);
+
+    const [foods, setFoods] = useState([]);
+
+    const [loading, setLoading] = useState(true);
+
+    const [error, setError] = useState("");
+
+    const [cart, setCart] = useState(EMPTY_CART);
+
+    const [toast, setToast] = useState(null);
+
+
+    const isAdmin = Boolean(user && user.role === "admin");
+
+
+    const notify = (text, type = "success") => {
+
+        setToast({ text, type });
+
+        setTimeout(() => setToast(null), 3000);
+
+    };
+
+
+    /* Fetch Food Data from Django API */
+
+    const reloadFoods = async () => {
+
+        try {
+
+            const data = await api("/api/foods/");
+
+            setFoods(data.foods);
+
+            setError("");
+
+        }
+
+        catch (err) {
+
+            setError("Could not load the menu. Please try again.");
+
+        }
+
+        finally {
+
+            setLoading(false);
+
+        }
+
+    };
+
+
+    const loadCart = async () => {
+
+        try {
+
+            const data = await api("/api/cart/");
+
+            setCart(data.cart);
+
+        }
+
+        catch (err) {
+
+            setCart(EMPTY_CART);
+
+        }
+
+    };
+
+
+    useEffect(() => {
+
+        const start = async () => {
+
+            try {
+
+                const data = await api("/api/auth/me/");
+
+                setUser(data.user);
+
+                if (data.user && data.user.role !== "admin") {
+                    await loadCart();
+                }
+
+            }
+
+            catch (err) {
+
+                setUser(null);
+
+            }
+
+            setReady(true);
+
+            reloadFoods();
+
+        };
+
+        start();
+
+    }, []);
+
+
+    const handleAuth = async (loggedInUser) => {
+
+        setUser(loggedInUser);
+
+        if (loggedInUser.role === "admin") {
+
+            setPage("admin");
+
+        }
+
+        else {
+
+            await loadCart();
+
+            setPage("menu");
+
+        }
+
+        notify("Welcome, " + loggedInUser.username + "!");
+
+    };
+
+
+    const handleLogout = async () => {
+
+        try {
+
+            await api("/api/auth/logout/", { method: "POST" });
+
+        }
+
+        catch (err) {}
+
+        setUser(null);
+
+        setCart(EMPTY_CART);
+
+        setPage("home");
+
+        notify("You are logged out.");
+
+        // Get a fresh CSRF token for the logged-out session.
+        api("/api/auth/me/").catch(() => {});
+
+    };
+
+
+    const addToCart = async (food) => {
+
+        if (!user) {
+
+            notify("Please login to order food.", "warning");
+
+            setPage("login");
+
+            return;
+
+        }
+
+        try {
+
+            const data = await api("/api/cart/", {
+                method: "POST",
+                body: { food_id: food.id, quantity: 1 }
+            });
+
+            setCart(data.cart);
+
+            notify(food.name + " added to cart!");
+
+        }
+
+        catch (err) {
+
+            if (err.status === 401) {
+
+                setUser(null);
+
+                setPage("login");
+
+            }
+
+            notify(err.message, "danger");
+
+        }
+
+    };
+
+
+    const onOrderPlaced = async () => {
+
+        await loadCart();
+
+        setPage("orders");
+
+        notify("Order placed! 🎉");
+
+    };
+
+
+    /* Pages that need a login or the admin role */
+
+    let currentPage = page;
+
+    if (["cart", "orders"].includes(page) && (!user || isAdmin)) {
+        currentPage = user ? "admin" : "login";
+    }
+
+    if (page === "admin" && !isAdmin) {
+        currentPage = user ? "home" : "login";
+    }
+
+    if (["login", "signup"].includes(page) && user) {
+        currentPage = "home";
+    }
+
+
+    if (!ready) {
+
+        return (
+            <div className="loading">
+                <div className="spinner-border text-warning" role="status"></div>
+            </div>
+        );
+
+    }
+
+
+    return (
+
+        <>
+
+            <Navbar
+                setPage={setPage}
+                user={user}
+                cartCount={cart.count}
+                onLogout={handleLogout}
+            />
+
+
+            {currentPage === "home" && (
+                <Home setPage={setPage} />
+            )}
+
+
+            {currentPage === "menu" && (
+
+                <Menu
+                    foods={foods}
+                    loading={loading}
+                    error={error}
+                    addToCart={addToCart}
+                    isAdmin={isAdmin}
+                />
+
+            )}
+
+
+            {(currentPage === "login" || currentPage === "signup") && (
+
+                <AuthPage
+                    key={currentPage}
+                    mode={currentPage}
+                    setPage={setPage}
+                    onAuth={handleAuth}
+                />
+
+            )}
+
+
+            {currentPage === "cart" && (
+
+                <CartPage
+                    cart={cart}
+                    setCart={setCart}
+                    setPage={setPage}
+                    notify={notify}
+                    onOrderPlaced={onOrderPlaced}
+                />
+
+            )}
+
+
+            {currentPage === "orders" && (
+                <OrdersPage notify={notify} />
+            )}
+
+
+            {currentPage === "admin" && (
+                <AdminDashboard notify={notify} reloadFoods={reloadFoods} />
+            )}
+
+
+            <Toast toast={toast} />
+
+        </>
+
+    );
+
+}
+
+
+//Rendring: 
+
+const root = ReactDOM.createRoot(
+    document.getElementById("root")
+);
+
+root.render(<App />);
