@@ -1,26 +1,101 @@
 name: CI
 
-# Runs automatically on every push to main and on every pull request
 on:
   push:
-    branches: [ main ]
+    branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
+env:
+  DJANGO_DEBUG: "1"
+  DJANGO_SECRET_KEY: "ci-only-secret-key-not-used-anywhere-else"
+
 jobs:
-  check:
+  test-sqlite:
+    name: Django tests (SQLite, Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    env:
+      DB_ENGINE: sqlite
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        run: python manage.py test --verbosity 2
+
+  test-mysql:
+    name: Django tests (MySQL 8)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: foodhub
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_ENGINE: mysql
+      DB_NAME: foodhub
+      DB_USER: root
+      DB_PASSWORD: ci-root-password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-mysql.txt
+
+      - name: Install MySQL client headers
+        run: sudo apt-get update && sudo apt-get install -y libmysqlclient-dev pkg-config
+
+      - name: Install dependencies
+        run: pip install -r requirements-mysql.txt
+
+      - name: Run migrations
+        run: python manage.py migrate
+
+      - name: Run tests
+        run: python manage.py test --verbosity 2
+
+  frontend-syntax:
+    name: React code compiles
     runs-on: ubuntu-latest
     steps:
-      # Download the project code
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      # Make sure the main project files exist
-      - name: Check required files exist
-        run: |
-          test -f index.html
-          test -f app.js
-          test -f style.css
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
 
-      # Check index.html for HTML mistakes
-      - name: Validate HTML
-        run: npx --yes htmlhint index.html
+      - name: Compile app.js
+        run: npx --yes esbuild@0.21.5 frontend/static/app.js --loader:.js=jsx --log-level=warning --outfile=/tmp/app.compiled.js
