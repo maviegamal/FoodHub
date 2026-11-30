@@ -37,8 +37,16 @@ jobs:
       - name: Django system check
         run: python manage.py check
 
-      - name: Migrations are up to date
-        run: python manage.py makemigrations --check --dry-run
+      # Prototype: migrations are not committed to the repo, so CI generates
+      # them. App names must be listed explicitly, because a bare
+      # `makemigrations` skips apps that have no migrations/ package.
+      # Once migrations are committed, delete this step and re-add:
+      #   python manage.py makemigrations --check --dry-run
+      - name: Generate migrations (prototype, not committed)
+        run: python manage.py makemigrations accounts menu orders
+
+      - name: Run migrations
+        run: python manage.py migrate
 
       - name: Run tests
         run: python manage.py test --verbosity 2
@@ -80,6 +88,10 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r ./requirements/requirements-mysql.txt
+
+      # Prototype: generate migrations in CI (see note in the SQLite job).
+      - name: Generate migrations (prototype, not committed)
+        run: python manage.py makemigrations accounts menu orders
 
       - name: Run migrations
         run: python manage.py migrate
