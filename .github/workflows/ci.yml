@@ -37,11 +37,6 @@ jobs:
       - name: Django system check
         run: python manage.py check
 
-      # Prototype: migrations are not committed to the repo, so CI generates
-      # them. App names must be listed explicitly, because a bare
-      # `makemigrations` skips apps that have no migrations/ package.
-      # Once migrations are committed, delete this step and re-add:
-      #   python manage.py makemigrations --check --dry-run
       - name: Generate migrations (prototype, not committed)
         run: python manage.py makemigrations accounts menu orders
 
