@@ -169,4 +169,6 @@ The suite covers signup and login rules, lockout, CSRF, role access, suspension,
 CI uses throwaway settings only. No secrets are stored in the repository.
 
 ##Link TO THE SITE
-foodhub-production-9ffe3629.up.railway.app
+
+
+`link` foodhub-production-9ffe3629.up.railway.app
