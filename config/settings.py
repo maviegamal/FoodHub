@@ -103,7 +103,7 @@ USE_TZ = True
 
 # Static files (the React front end lives in frontend/)
 STATIC_URL = "/static/"
-STATICFILES_DIRS = [BASE_DIR / "frontend" / "static"]
+STATICFILES_DIRS = [BASE_DIR / "frontend"]
 
 # Uploaded food images
 MEDIA_URL = "/media/"
