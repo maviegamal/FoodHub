@@ -1,4 +1,3 @@
-"""FoodHub settings (local development)."""
 import os
 from pathlib import Path
 
@@ -8,7 +7,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def _load_env_file():
-    """Tiny .env loader so no extra dependency is needed. .env is never committed."""
     env_file = BASE_DIR / ".env"
     if not env_file.exists():
         return
@@ -24,6 +22,18 @@ _load_env_file()
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
+DATA_DIR = Path(
+    os.environ.get("FOODHUB_DATA_DIR")
+    or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
+    or BASE_DIR
+)
+
+# Number of reverse proxies in front of Django (Railway = 1, local = 0).
+# IP from X-Forwarded-For. Leave it at 0 when no proxy sits in front.
+TRUSTED_PROXY_COUNT = int(os.environ.get("DJANGO_TRUSTED_PROXY_COUNT", "0") or 0)
+if TRUSTED_PROXY_COUNT:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if DEBUG:
@@ -36,6 +46,16 @@ ALLOWED_HOSTS = [
     for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if h.strip()
 ]
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if o.strip()
+]
+# Railway sets this to the public domain of the service.
+_railway_domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+if _railway_domain:
+    ALLOWED_HOSTS.append(_railway_domain)
+    CSRF_TRUSTED_ORIGINS.append("https://" + _railway_domain)
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -56,34 +76,18 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
+if not DEBUG:
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
-#   DB_ENGINE=sqlite  (default) -> local file db.sqlite3
-#   DB_ENGINE=mysql             -> MySQL, credentials from the DB_* values in .env
-if os.environ.get("DB_ENGINE", "sqlite").lower() == "mysql":
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.mysql",
-            "NAME": os.environ.get("DB_NAME", "foodhub"),
-            "USER": os.environ.get("DB_USER", "root"),
-            "PASSWORD": os.environ.get("DB_PASSWORD", ""),
-            "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
-            "PORT": os.environ.get("DB_PORT", "3306"),
-            "CONN_MAX_AGE": 60,
-            "OPTIONS": {
-                "charset": "utf8mb4",
-                "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
-            },
-        }
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": DATA_DIR / "db.sqlite3",
     }
-else:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-        }
-    }
+}
 
 AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.ModelBackend"]
 
@@ -101,13 +105,26 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_TZ = True
 
-# Static files (the React front end lives in frontend/)
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "frontend"]
+STATIC_ROOT = BASE_DIR / "staticfiles"  
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if DEBUG
+            else "whitenoise.storage.CompressedStaticFilesStorage"
+        )
+    },
+}
 
 # Uploaded food images
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = DATA_DIR / "media"
+# Django serves /media/ itself in development. In production it does so only
+SERVE_MEDIA = DEBUG or os.environ.get("FOODHUB_SERVE_MEDIA", "0") == "1"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
