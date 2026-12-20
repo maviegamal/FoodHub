@@ -1,7 +1,7 @@
-"""Login / signup throttling backed by Django's cache."""
 import hashlib
 import time
 
+from django.conf import settings
 from django.core.cache import cache
 
 LOGIN_WINDOW = 15 * 60          # lockout window (seconds)
@@ -12,6 +12,12 @@ MAX_SIGNUPS_PER_IP = 10
 
 
 def client_ip(request):
+
+    hops = getattr(settings, "TRUSTED_PROXY_COUNT", 0)
+    if hops > 0:
+        parts = [p.strip() for p in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if p.strip()]
+        if len(parts) >= hops:
+            return parts[-hops][:45]
     return request.META.get("REMOTE_ADDR", "unknown")
 
 
