@@ -1,16 +1,12 @@
-from django.conf import settings
-from django.conf.urls.static import static
-from django.urls import include, path
+from django.urls import include, path, re_path
 
-from core.views import index
+from core.views import index, media
 
 urlpatterns = [
     path("", index, name="index"),
     path("api/", include("accounts.urls")),
     path("api/", include("menu.urls")),
     path("api/", include("orders.urls")),
+    # Uploaded food images (the view returns 404 unless settings.SERVE_MEDIA is on).
+    re_path(r"^media/(?P<path>.+)$", media, name="media"),
 ]
-
-# Local only: serve uploaded food images.
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
