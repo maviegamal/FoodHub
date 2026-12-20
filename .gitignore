@@ -1,0 +1,14 @@
+.env
+
+db.sqlite3
+media/
+staticfiles/
+
+*/migrations/
+
+venv/
+__pycache__/
+*.pyc
+
+.vscode/
+.idea/
