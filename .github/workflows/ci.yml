@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -35,9 +36,9 @@ jobs:
         run: pip install -r ./requirements/requirements.txt
 
       - name: Django system check
-        run: python manage.py check
+        run: python manage.py check --fail-level WARNING
 
-      - name: Generate migrations (prototype, not committed)
+      - name: Generate migrations (not committed)
         run: python manage.py makemigrations accounts menu orders
 
       - name: Run migrations
@@ -84,8 +85,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r ./requirements/requirements-mysql.txt
 
-      # Prototype: generate migrations in CI (see note in the SQLite job).
-      - name: Generate migrations (prototype, not committed)
+      - name: Generate migrations (not committed)
         run: python manage.py makemigrations accounts menu orders
 
       - name: Run migrations
